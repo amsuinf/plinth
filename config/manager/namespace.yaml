@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: plinth-system
+  labels:
+    app.kubernetes.io/managed-by: plinth
+    # The webhook excludes this namespace (and kube-system) from interception,
+    # so nothing the platform itself runs can deadlock on its own admission.
+    plinth.dev/control-plane: "true"

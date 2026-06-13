@@ -1,0 +1,21 @@
+# Go
+/bin/
+*.out
+cover.out
+
+# envtest binaries (fetched by `make envtest`)
+/testbin/
+
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+.terraform.lock.hcl
+
+# Local / editor
+.DS_Store
+*.log
+.idea/
+.vscode/

@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: plinth-activator
+  namespace: plinth-system
+---
+# The activator does much less than the manager: it watches Apps to learn what
+# to route, and reads + scales Deployments. It never creates or deletes
+# anything, and that's reflected here — no create, no delete.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: plinth-activator-role
+rules:
+- apiGroups: ["plinth.dev"]
+  resources: ["apps"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["get", "list", "watch", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: plinth-activator-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: plinth-activator-role
+subjects:
+- kind: ServiceAccount
+  name: plinth-activator
+  namespace: plinth-system

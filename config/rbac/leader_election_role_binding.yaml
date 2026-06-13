@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: plinth-leader-election-rolebinding
+  namespace: plinth-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: plinth-leader-election-role
+subjects:
+- kind: ServiceAccount
+  name: plinth-manager
+  namespace: plinth-system

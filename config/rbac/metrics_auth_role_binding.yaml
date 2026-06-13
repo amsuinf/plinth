@@ -1,0 +1,17 @@
+# The manager serves /metrics over HTTPS with authn/authz delegated to the API
+# server (SecureServing). That delegation means the SA has to be allowed to
+# create TokenReviews and SubjectAccessReviews, which is exactly what the
+# built-in system:auth-delegator ClusterRole grants. Without this, scraping the
+# metrics endpoint gets a 401 and you spend an afternoon wondering why.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: plinth-metrics-auth-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+- kind: ServiceAccount
+  name: plinth-manager
+  namespace: plinth-system

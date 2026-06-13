@@ -1,0 +1,14 @@
+# Fronts the manager's webhook server. 443 here -> 9443 in the pod (the port
+# the controller-runtime webhook server listens on).
+apiVersion: v1
+kind: Service
+metadata:
+  name: plinth-webhook
+  namespace: plinth-system
+spec:
+  selector:
+    app: plinth-manager
+  ports:
+  - port: 443
+    targetPort: webhook
+    protocol: TCP

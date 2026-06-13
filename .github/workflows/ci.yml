@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  # ---- Go: vet, the full test suite (incl. envtest), and a vuln scan ----
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: true
+      - run: go vet ./...
+      - name: Test (envtest + race + coverage)
+        run: |
+          go install sigs.k8s.io/controller-runtime/tools/setup-envtest@release-0.21
+          export KUBEBUILDER_ASSETS="$(setup-envtest use 1.33.0 -p path)"
+          go test -race -covermode=atomic -coverprofile=cover.out ./...
+      - name: govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+
+  # ---- Generated code + manifests must be committed and in sync ----
+  codegen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: true
+      - name: Regenerate and diff
+        run: |
+          make generate manifests
+          # If this fails, you changed the API/markers but didn't commit the
+          # regenerated DeepCopy/CRD/RBAC. Run `make generate manifests`.
+          git diff --exit-code api/ config/crd/ config/rbac/role.yaml
+      - name: Render the full install
+        run: kubectl kustomize config/default > /dev/null
+
+  # ---- Terraform formatting + validation ----
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive terraform/
+      - name: Validate dev
+        run: |
+          cd terraform/envs/dev
+          terraform init -backend=false -input=false
+          terraform validate
+
+  # ---- Build + scan + push all three images ----
+  images:
+    runs-on: ubuntu-latest
+    needs: [go, codegen]
+    strategy:
+      matrix:
+        service: [manager, activator, echo]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build (load for scanning)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          build-args: SERVICE=${{ matrix.service }}
+          load: true
+          tags: ${{ env.REGISTRY }}/${{ github.repository_owner }}/plinth-${{ matrix.service }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trivy scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ github.repository_owner }}/plinth-${{ matrix.service }}:${{ github.sha }}
+          format: sarif
+          output: trivy-${{ matrix.service }}.sarif
+          severity: CRITICAL,HIGH
+          exit-code: "0" # report-only for now; gate once the baseline is clean
+
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-${{ matrix.service }}.sarif
+
+      - name: Log in to GHCR (main only)
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push image (main only)
+        if: github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          build-args: SERVICE=${{ matrix.service }}
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/plinth-${{ matrix.service }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/plinth-${{ matrix.service }}:latest
+          cache-from: type=gha

@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: plinth-activator
+  namespace: plinth-system
+  labels:
+    app: plinth-activator
+    app.kubernetes.io/name: plinth
+    app.kubernetes.io/component: activator
+spec:
+  # Deliberately one replica. The "last request seen" clock that drives scale-
+  # down lives in this pod's memory; two replicas with two clocks would scale
+  # each other's traffic to zero. Scaling the activator out needs a shared
+  # traffic signal (Knative does this via its metrics pipeline) — see
+  # docs/decisions.md. One replica is the honest version of this demo.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: plinth-activator
+  template:
+    metadata:
+      labels:
+        app: plinth-activator
+    spec:
+      serviceAccountName: plinth-activator
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: activator
+        image: ghcr.io/asif/plinth-activator:0.1.0
+        args:
+        - --data-address=:8080
+        - --health-probe-bind-address=:8081
+        - --metrics-bind-address=:8443
+        - --scan-interval=15s
+        ports:
+        - name: proxy
+          containerPort: 8080
+          protocol: TCP
+        - name: health
+          containerPort: 8081
+          protocol: TCP
+        - name: metrics
+          containerPort: 8443
+          protocol: TCP
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: health
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: health
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          capabilities:
+            drop: ["ALL"]
+          seccompProfile:
+            type: RuntimeDefault
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      terminationGracePeriodSeconds: 10
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: plinth-activator
+  namespace: plinth-system
+  labels:
+    app: plinth-activator
+spec:
+  selector:
+    app: plinth-activator
+  ports:
+  # Scale-to-zero Apps are reached on port 80 (the bare service name). 8080 is
+  # also exposed because that's the most common container-port convention and a
+  # caller that habitually appends :8080 should still land here. Both forward to
+  # the activator's data path. See the ExternalName note in resources.go.
+  - name: http
+    port: 80
+    targetPort: proxy
+    protocol: TCP
+  - name: http-alt
+    port: 8080
+    targetPort: proxy
+    protocol: TCP

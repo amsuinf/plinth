@@ -1,0 +1,15 @@
+# Leader election needs to read/write a Lease (and emit events) in its own
+# namespace. Scoped to plinth-system as a Role, not a ClusterRole — there's no
+# reason the operator should be able to grab leases anywhere else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: plinth-leader-election-role
+  namespace: plinth-system
+rules:
+- apiGroups: ["coordination.k8s.io"]
+  resources: ["leases"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: [""]
+  resources: ["events"]
+  verbs: ["create", "patch"]

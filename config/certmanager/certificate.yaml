@@ -1,0 +1,26 @@
+# A self-signed issuer is fine here: this cert only ever has to be trusted by
+# the API server talking to the webhook, and cert-manager's cainjector wires
+# that trust up automatically (see the inject-ca-from annotations on the webhook
+# configs). It is NOT a public-facing cert. For a fleet you'd issue from a real
+# internal CA instead, but the shape is identical.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: plinth-selfsigned-issuer
+  namespace: plinth-system
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: plinth-serving-cert
+  namespace: plinth-system
+spec:
+  secretName: webhook-server-cert
+  dnsNames:
+  - plinth-webhook.plinth-system.svc
+  - plinth-webhook.plinth-system.svc.cluster.local
+  issuerRef:
+    name: plinth-selfsigned-issuer
+    kind: Issuer

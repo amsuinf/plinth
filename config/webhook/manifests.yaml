@@ -1,0 +1,69 @@
+# Webhook configurations, hand-finalized for deployment.
+#
+# controller-gen emits the bare bones of this from the //+kubebuilder:webhook
+# markers, but with placeholder service names and no cert wiring. Rather than
+# carry kubebuilder's kustomize-variable/replacement machinery (which is a lot
+# of indirection for a fixed install), I pinned the real names here:
+#
+#   * clientConfig points at the plinth-webhook Service in plinth-system.
+#   * cert-manager.io/inject-ca-from makes cert-manager's cainjector stamp the
+#     CA bundle in, so the API server trusts the webhook's serving cert.
+#   * namespaceSelector excludes the control-plane namespaces — without it, the
+#     webhook could be asked to validate objects in kube-system/plinth-system
+#     before it's even up, and bootstrap deadlocks. App CRs live in app
+#     namespaces, so excluding the platform's own namespaces costs nothing.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: plinth-mutating-webhook-configuration
+  annotations:
+    cert-manager.io/inject-ca-from: plinth-system/plinth-serving-cert
+webhooks:
+- name: mapp.plinth.dev
+  admissionReviewVersions: ["v1"]
+  sideEffects: None
+  failurePolicy: Fail
+  clientConfig:
+    service:
+      name: plinth-webhook
+      namespace: plinth-system
+      path: /mutate-plinth-dev-v1alpha1-app
+      port: 443
+  rules:
+  - apiGroups: ["plinth.dev"]
+    apiVersions: ["v1alpha1"]
+    operations: ["CREATE", "UPDATE"]
+    resources: ["apps"]
+  namespaceSelector:
+    matchExpressions:
+    - key: kubernetes.io/metadata.name
+      operator: NotIn
+      values: ["kube-system", "plinth-system"]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: plinth-validating-webhook-configuration
+  annotations:
+    cert-manager.io/inject-ca-from: plinth-system/plinth-serving-cert
+webhooks:
+- name: vapp.plinth.dev
+  admissionReviewVersions: ["v1"]
+  sideEffects: None
+  failurePolicy: Fail
+  clientConfig:
+    service:
+      name: plinth-webhook
+      namespace: plinth-system
+      path: /validate-plinth-dev-v1alpha1-app
+      port: 443
+  rules:
+  - apiGroups: ["plinth.dev"]
+    apiVersions: ["v1alpha1"]
+    operations: ["CREATE", "UPDATE"]
+    resources: ["apps"]
+  namespaceSelector:
+    matchExpressions:
+    - key: kubernetes.io/metadata.name
+      operator: NotIn
+      values: ["kube-system", "plinth-system"]

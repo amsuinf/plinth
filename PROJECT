@@ -1,0 +1,22 @@
+# Kubebuilder project metadata. plinth wasn't scaffolded by `kubebuilder init`
+# (I laid it out by hand to keep it readable), but this file is what the
+# ecosystem's tooling looks for, and it documents the API surface in one place.
+domain: plinth.dev
+layout:
+- go.kubebuilder.io/v4
+projectName: plinth
+repo: github.com/asif/plinth
+resources:
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: plinth.dev
+  kind: App
+  path: github.com/asif/plinth/api/v1alpha1
+  version: v1alpha1
+  webhooks:
+    defaulting: true
+    validation: true
+    webhookVersion: v1
+version: "3"

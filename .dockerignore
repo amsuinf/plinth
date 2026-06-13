@@ -1,0 +1,13 @@
+# Keep the build context lean — none of this is needed to compile the binaries.
+.git
+.github
+bin/
+testbin/
+config/
+deploy/
+docs/
+terraform/
+scripts/
+*.md
+LICENSE
+.DS_Store

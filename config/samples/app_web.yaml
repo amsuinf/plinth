@@ -1,0 +1,20 @@
+# A normal, always-on service with autoscaling. This is the everyday case: the
+# entire production-shaped spec an app team has to write. No Deployment, no
+# Service, no HPA, no PDB, no NetworkPolicy, no securityContext — plinth fills
+# all of that in, hardened, from these few lines.
+apiVersion: plinth.dev/v1alpha1
+kind: App
+metadata:
+  name: web
+  namespace: demo
+spec:
+  image: ghcr.io/asif/plinth-echo:0.1.0
+  port: 8080
+  healthPath: /healthz        # opt into real HTTP health checks
+  autoscaling:
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilization: 70
+  env:
+  - name: GREETING
+    value: "hello from the paved road"

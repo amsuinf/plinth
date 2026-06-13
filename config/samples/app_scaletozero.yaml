@@ -1,0 +1,20 @@
+# A scale-to-zero service — the kind of internal tool that gets hit a few times
+# a day and otherwise has no business holding onto a pod. After 2 minutes idle
+# it drops to zero; the next request to http://internal-tool.demo.svc gets held
+# by the activator while a pod spins up, then proxied through.
+#
+# Note there's no `replicas` and no `autoscaling` here: scale-to-zero owns the
+# pod count, and the webhook will reject the combo with autoscaling (an HPA
+# can't reach zero, so the two would fight).
+apiVersion: plinth.dev/v1alpha1
+kind: App
+metadata:
+  name: internal-tool
+  namespace: demo
+spec:
+  image: ghcr.io/asif/plinth-echo:0.1.0
+  port: 8080
+  healthPath: /healthz        # strongly recommended for scale-to-zero — see the webhook warning
+  scaleToZero:
+    idleAfter: 2m
+    wakeReplicas: 1
